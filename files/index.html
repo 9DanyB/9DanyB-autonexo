@@ -219,7 +219,7 @@ body{background:#0a1224;color:#e2f1ff;padding-bottom:120px}
 <div class="modal" id="mDo"><div class="mb"><h3>📁 Subir documento</h3>
  <label class="fl">Documento</label><select class="input" id="doT" onchange="doFecha()"><option value="TARJETA">Tarjeta de propiedad</option><option value="SOAT">SOAT</option><option value="REVTEC">Revisión técnica</option></select>
  <div id="doFg"><label class="fl">Vencimiento (se agenda en Calendar)</label><input class="input" type="date" id="doF"></div>
- <label class="fl">Archivo (PDF/JPG/PNG/WEBP, máx. 10 MB)</label><input class="input" type="file" id="doA" accept=".pdf,.jpg,.jpeg,.png,.webp">
+ <label class="fl">Imagen (JPG/PNG/WEBP)</label><input class="input" type="file" id="doA" accept="image/jpeg,image/png,image/webp">
  <div class="acts"><button class="btn soft" onclick="cerrar()">Cancelar</button><button class="btn primary" id="doBtn" onclick="subirDoc()">Guardar</button></div></div></div>
 
 <div class="modal" id="mNu"><div class="mb"><h3>🚘 Agregar vehículo</h3>
@@ -290,7 +290,7 @@ function portada(){
  const v=actual,km=+v.odometro||0,prox=+v.proxServicioKm||sig5(km),f=prox-km,s=sem(f);
  const pr=f<=0?100:Math.max(3,(5000-Math.min(5000,f))/50),dc=diasA(v.proxFecha),al=alertas(v);
  const dg=String(km).padStart(6,"0").split("").map(()=>'<span class="dg">0</span>').join("");
- const ds=[["🪪","Tarjeta de propiedad",v.urlTarjeta?"Guardada en Drive":"Sin archivo","TARJETA","#a78bfa",{texto:v.urlTarjeta?"Listo":"Subir",clase:v.urlTarjeta?"ok":"none"}],
+ const ds=[["🪪","Tarjeta de propiedad",v.urlTarjeta?"Guardada en Sheets":"Sin archivo","TARJETA","#a78bfa",{texto:v.urlTarjeta?"Listo":"Subir",clase:v.urlTarjeta?"ok":"none"}],
   ["🛡️","SOAT","Vence "+fLeg(v.soatVence),"SOAT","#38bdf8",venc(v.soatVence)],["📋","Revisión técnica","Vence "+fLeg(v.revTecVence),"REVTEC","#4ade80",venc(v.revTecVence)]];
  const dk=[["🔧","Revisión","mantenimiento()","#60a5fa"],["🧾","Historial","historial()","#34d399"],["📅","Agendar","abrirAg()","#c4b5fd"],["✅","Hecho","abrirSv()","#fbbf24"]];
  $("main").innerHTML=`<div class="stage"><div class="dash">
@@ -382,13 +382,20 @@ function gastos(){if(!actual)return;$("gaBox").innerHTML='<div class="empty">Car
 function verDoc(t){docAct=t;const m={TARJETA:["🪪 Tarjeta de Propiedad",actual.urlTarjeta],SOAT:["🛡️ SOAT ("+fLeg(actual.soatVence)+")",actual.urlSoat],REVTEC:["📋 Revisión Técnica ("+fLeg(actual.revTecVence)+")",actual.urlRevTec]}[t];
  $("viT").textContent=m[0];const b=$("viB");b.innerHTML="";
  if(!m[1])b.innerHTML='<div style="height:100%;display:grid;place-content:center;text-align:center;padding:24px"><div style="font-size:48px">📄</div><p style="margin:10px 0 18px">Aún no subiste este documento</p><button class="btn warning" onclick="abrirDoc(docAct)">📤 Subir ahora</button></div>';
+ else if(String(m[1]).startsWith("SHEET_IMG:")){b.innerHTML='<div style="height:100%;display:grid;place-content:center">Cargando imagen…</div>';
+  srv("obtenerDocumentoSheet",[actual.fila,t],res=>{const img=document.createElement("img");img.src=res.dataUrl;img.alt=m[0];img.style.cssText="width:100%;height:100%;object-fit:contain;border-radius:14px";b.innerHTML="";b.appendChild(img)},e=>{b.innerHTML='<div style="height:100%;display:grid;place-content:center;text-align:center;padding:24px"><p>'+esc(e.message)+'</p></div>'})}
  else{const f=document.createElement("iframe");f.src=m[1];f.title=m[0];b.appendChild(f)}abrir("visor")}
 function abrirDoc(t){$("doT").value=t||"TARJETA";$("doF").value="";$("doA").value="";doFecha();abrir("mDo")}
 function doFecha(){$("doFg").style.display=$("doT").value==="TARJETA"?"none":"block"}
-function subirDoc(){const f=$("doA").files[0];if(!f)return toast("Selecciona un archivo.");if(f.size>10485760)return toast("El archivo supera 10 MB.");
- const t=$("doT").value,fe=$("doF").value,b=$("doBtn");b.disabled=true;b.textContent="Subiendo…";const r=new FileReader();
- r.onload=ev=>srv("subirDocumentoDrive",[actual.fila,t,ev.target.result.split(",")[1],f.type,f.name,fe],d=>{b.disabled=false;b.textContent="Guardar";cerrarTodo();render(d);toast(fe?"Guardado y agendado en Calendar.":"Documento guardado.")},e=>{b.disabled=false;b.textContent="Guardar";toast(e.message)});
- r.readAsDataURL(f)}
+function comprimirImg(f){return new Promise((ok,err)=>{if(!f.type.startsWith("image/"))return err(new Error("Solo se admiten imágenes (JPG, PNG o WEBP)."));
+ const r=new FileReader();r.onerror=()=>err(new Error("No se pudo leer la imagen."));r.onload=e=>{const img=new Image();img.onerror=()=>err(new Error("Imagen no válida."));
+  img.onload=()=>{const max=1100,sc=Math.min(1,max/Math.max(img.width,img.height)),cv=document.createElement("canvas");
+   cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+   let u=cv.toDataURL("image/jpeg",0.75);if(u.length>440000)u=cv.toDataURL("image/jpeg",0.55);ok(u)};img.src=e.target.result};r.readAsDataURL(f)})}
+async function subirDoc(){const f=$("doA").files[0];if(!f)return toast("Selecciona una imagen.");
+ const t=$("doT").value,fe=$("doF").value,b=$("doBtn");b.disabled=true;b.textContent="Guardando…";
+ try{const u=await comprimirImg(f);srv("guardarDocumentoSheet",[actual.fila,t,u,f.name,fe],d=>{b.disabled=false;b.textContent="Guardar";cerrarTodo();render(d);toast(fe?"Guardado y agendado en Calendar.":"Imagen guardada en Sheets.")},e=>{b.disabled=false;b.textContent="Guardar";toast(e.message)})}
+ catch(e){b.disabled=false;b.textContent="Guardar";toast(e.message)}}
 /* ajustes y vehículos */
 function abrirCfg(){if(!actual)return abrirNuevo();const p=+actual.proxServicioKm||sig5(+actual.odometro||0);
  $("cfN").value=actual.nombre;$("cfD").value=actual.detalle;$("cfK").value=p;$("cfF").value=aISO(actual.proxFecha);$("cfS").value=aISO(actual.soatVence);$("cfR").value=aISO(actual.revTecVence);abrir("mCf")}
