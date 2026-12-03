@@ -264,7 +264,7 @@ function venc(v){const i=aISO(v);if(!i)return{texto:"Sin fecha",clase:"none"};
  const p=i.split("-").map(Number),h=new Date();h.setHours(0,0,0,0);const d=Math.round((new Date(p[0],p[1]-1,p[2])-h)/864e5);
  return d<0?{texto:"Vencido",clase:"bad"}:d===0?{texto:"Vence hoy",clase:"warn"}:d<=30?{texto:"Vence en "+d+" días",clase:"warn"}:{texto:"Vigente",clase:"ok"}}
 /* servidor */
-const API_URL="PEGA_AQUI_LA_URL_DE_APPS_SCRIPT";
+const API_URL="https://script.google.com/macros/s/AKfycbxfDxMe_u2MAuh_aEf7nkZbf0c7K_CdvF7XJ9gw_b8dTwVqVxIm6J38Lm_CS-B7JYtWJQ/exec";
 function srv(n,a,ok,fail){const f=fail||(e=>toast("Error: "+e.message));
  if(window.google&&google.script&&google.script.run){google.script.run.withSuccessHandler(r=>ok&&ok(r)).withFailureHandler(e=>f(e||{message:"Error desconocido"}))[n](...a);return}
  let t="";try{t=localStorage.getItem("an_token")||""}catch(e){}
