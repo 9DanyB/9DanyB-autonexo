@@ -209,10 +209,46 @@ function sem(f){
  if(f<=1500)return{c:"#fef9c3",t:"#a16207",bd:"#eab308",cv:"#facc15",cvt:"#422006",txt:"Cerca",et:"Faltan "+num(f)+" km"};
  return{c:"#dcfce7",t:"#15803d",bd:"#16a34a",cv:"#22c55e",cvt:"#052e16",txt:"",et:"Faltan "+num(f)+" km"}}
 
-/* CAPAS Y CIERRE AL PRIMER TOQUE */
-function abrir(id){pila=pila.filter(x=>x!==id);$(id).classList.add("show");pila.push(id)}
-function cerrar(){const id=pila.pop();if(!id)return;$(id).classList.remove("show");if(id==="visor"){$("viB").innerHTML="";modoSubir=false;archSel=null}}
-function cerrarTodo(){while(pila.length)cerrar()}
+/* CAPAS, ESC Y BOTÓN/GESTO ATRÁS DEL CELULAR */
+let histDepth=0,ignorePop=0,pendingBacks=0,flushTimer=null;
+function flushHistory(){
+ flushTimer=null;
+ if(pendingBacks<=0)return;
+ const n=pendingBacks;pendingBacks=0;ignorePop+=n;
+ try{history.go(-n)}catch(e){ignorePop=Math.max(0,ignorePop-n)}
+}
+function queueHistoryBack(n){
+ pendingBacks+=n;
+ if(!flushTimer)flushTimer=setTimeout(flushHistory,0);
+}
+function cerrarUI(){
+ const id=pila.pop();if(!id)return false;
+ $(id).classList.remove("show");
+ if(id==="visor"){$("viB").innerHTML="";modoSubir=false;archSel=null}
+ return true;
+}
+function abrir(id){
+ const ya=pila.includes(id);
+ pila=pila.filter(x=>x!==id);
+ $(id).classList.add("show");
+ pila.push(id);
+ if(!ya){
+  if(pendingBacks>0){pendingBacks--;histDepth++}
+  else{try{history.pushState({anLayer:id},"");histDepth++}catch(e){}}
+ }
+}
+function cerrar(){
+ if(!cerrarUI())return;
+ if(histDepth>0){histDepth--;queueHistoryBack(1)}
+}
+function cerrarTodo(){
+ while(pila.length)cerrarUI();
+ if(histDepth>0){const n=histDepth;histDepth=0;queueHistoryBack(n)}
+}
+window.addEventListener("popstate",()=>{
+ if(ignorePop>0){ignorePop--;return}
+ if(pila.length){if(histDepth>0)histDepth--;cerrarUI()}
+});
 document.addEventListener("click",e=>{if(e.target.classList&&e.target.classList.contains("modal"))cerrar()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")cerrar();if($("visor").classList.contains("show")){if(e.key==="ArrowRight")navDoc(1);if(e.key==="ArrowLeft")navDoc(-1)}});
 ["dragover","drop"].forEach(ev=>window.addEventListener(ev,e=>{e.preventDefault()}));
