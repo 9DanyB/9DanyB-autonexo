@@ -58,7 +58,7 @@ button,input,select,textarea{font:inherit}button{border:0;cursor:pointer}button:
 .ha{display:flex;gap:8px;margin-top:8px}.ha button{padding:6px 12px;border-radius:10px;font-size:11px;font-weight:800;background:#dbeafe;color:#1d4ed8}.ha .del{background:#fee2e2;color:#dc2626}
 .empty{padding:26px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}
 
-/* VISOR PANTALLA COMPLETA + SWIPE + CARGA DIRECTA */
+/* VISOR PANTALLA COMPLETA + SWIPE + DRAG & DROP */
 .viewer{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;background:#050a14;color:#fff}.viewer.show{display:flex}
 .vh{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px;background:rgba(15,29,56,.96);border-bottom:1px solid #1e4f8a}
 .vpills{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}.vpills::-webkit-scrollbar{display:none}
@@ -74,7 +74,8 @@ button,input,select,textarea{font:inherit}button{border:0;cursor:pointer}button:
 .vnav{padding:4px 10px;border-radius:10px;background:rgba(255,255,255,.08);color:#e2f1ff;font-weight:800;font-size:12px}
 .dropzone{width:min(92%,420px);margin:auto;padding:24px 18px;border:2px dashed #38bdf8;border-radius:24px;background:#10203d;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;box-shadow:0 16px 36px rgba(0,0,0,.45)}
 .dropzone h4{font-size:16px;color:#fff}.dropzone p{font-size:12px;color:#9cc4ec}
-.dzbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:145px;padding:18px 12px;border-radius:18px;background:rgba(37,99,235,.18);border:1.5px solid #60a5fa;cursor:pointer;font-weight:800;font-size:13px;color:#e0f2fe;overflow:hidden}
+.dzbox{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;min-height:150px;padding:18px 12px;border-radius:18px;background:rgba(37,99,235,.18);border:2px dashed #60a5fa;cursor:pointer;font-weight:800;font-size:13px;color:#e0f2fe;overflow:hidden;transition:all .15s}
+.dzbox.drag{border-color:#34d399;background:rgba(52,211,153,.24);transform:scale(1.02)}
 .dzbox:active{transform:scale(.98)}.dzbox img{max-height:160px;max-width:100%;border-radius:12px;object-fit:contain}
 .dzdate{width:100%;text-align:left}.dzdate label{display:block;font-size:11px;font-weight:800;color:#9cc4ec;margin-bottom:4px}
 .dzdate input{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid #38bdf8;background:#0a1224;color:#fff;font-size:13px}
@@ -154,7 +155,7 @@ hr{margin:16px 0;border:0;border-top:1px solid var(--line)}
  <div class="acts"><button class="btn soft" onclick="descargar()">⬇️ Guardar PNG</button><button class="btn success" onclick="compartir()">📲 Compartir</button></div>
  <button class="btn soft" style="width:100%;margin-top:9px" onclick="cerrar()">Volver</button></div></div>
 
-<!-- VISOR PANTALLA COMPLETA + SWIPE + CARGA DIRECTA -->
+<!-- VISOR PANTALLA COMPLETA + SWIPE + DRAG & DROP -->
 <div class="viewer" id="visor">
  <div class="vh">
   <div class="vpills">
@@ -208,12 +209,13 @@ function sem(f){
  if(f<=1500)return{c:"#fef9c3",t:"#a16207",bd:"#eab308",cv:"#facc15",cvt:"#422006",txt:"Cerca",et:"Faltan "+num(f)+" km"};
  return{c:"#dcfce7",t:"#15803d",bd:"#16a34a",cv:"#22c55e",cvt:"#052e16",txt:"",et:"Faltan "+num(f)+" km"}}
 
-/* CAPAS Y CIERRE INMEDIATO AL PRIMER TOQUE */
+/* CAPAS Y CIERRE AL PRIMER TOQUE */
 function abrir(id){pila=pila.filter(x=>x!==id);$(id).classList.add("show");pila.push(id)}
 function cerrar(){const id=pila.pop();if(!id)return;$(id).classList.remove("show");if(id==="visor"){$("viB").innerHTML="";modoSubir=false;archSel=null}}
 function cerrarTodo(){while(pila.length)cerrar()}
 document.addEventListener("click",e=>{if(e.target.classList&&e.target.classList.contains("modal"))cerrar()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")cerrar();if($("visor").classList.contains("show")){if(e.key==="ArrowRight")navDoc(1);if(e.key==="ArrowLeft")navDoc(-1)}});
+["dragover","drop"].forEach(ev=>window.addEventListener(ev,e=>{e.preventDefault()}));
 
 /* FECHAS */
 const isoHoy=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
@@ -247,7 +249,7 @@ function pintaSy(err){const t=+ls.g("an_t")||0;$("sy").textContent=(err?"⚠️ 
 function cargar(){let c=null;try{c=JSON.parse(ls.g("an_cache")||"null")}catch(e){}
  if(c){render(c);precargar()}else $("main").innerHTML='<div class="card empty">Conectando…</div>';pintaSy();sync(true)}
 function sync(manual){if(!manual&&pila.length)return;$("sy").textContent="↻ Sincronizando…";
- srv("obtenerDatosApp",[],d=>{ls.s("an_t",Date.now());render(d);pintaSy();precargar()},
+ srv("obtenerDatosApp",[],d=>{ls.s("an_t",Date.now());render(d);pintaSy();precargar(manual)},
   e=>{pintaSy(true);if(!vehs.length)$("main").innerHTML='<div class="card empty"><strong>No se pudo cargar</strong><br>'+esc(e.message)+'<br><br><button class="btn primary" onclick="cargar()">Reintentar</button></div>'})}
 
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
@@ -364,7 +366,7 @@ function gastos(){if(!actual)return;$("gaBox").innerHTML='<div class="empty">Car
   (m.length?m.map(x=>`<div class="he"><div class="ht"><strong>${esc(x.tipo||"Servicio")}</strong><span class="hc">${din(x.costo)}</span></div><div class="hm">${esc(x.fecha)} · ${num(x.km)} km${x.taller?" · "+esc(x.taller):""}</div><div>${esc(x.trabajo||"")}</div></div>`).join(""):'<div class="empty">Aún no registras gastos.<br>Se suman solos al marcar un mantenimiento como hecho.</div>')},
   e=>{$("gaBox").innerHTML='<div class="empty">'+esc(e.message)+'</div>'})}
 
-/* ALMACENAMIENTO PERMANENTE DE DOCUMENTOS (INDEXEDDB + MEMORIA) */
+/* ALMACENAMIENTO PERMANENTE DE DOCUMENTOS (INDEXEDDB + MEMORIA + SHEETS) */
 function idbOp(modo,fn){return new Promise(res=>{try{const req=indexedDB.open("AutoNexoDocs",1);
  req.onupgradeneeded=()=>req.result.createObjectStore("docs");
  req.onsuccess=()=>{const tx=req.result.transaction("docs",modo),st=tx.objectStore("docs");fn(st,res)};
@@ -373,34 +375,55 @@ const idbGet=k=>idbOp("readonly",(st,res)=>{const r=st.get(k);r.onsuccess=()=>re
 const idbSet=(k,v)=>idbOp("readwrite",(st,res)=>{const r=st.put(v,k);r.onsuccess=()=>res(true);r.onerror=()=>res(false)});
 
 const memDoc={},enCurso={};
-const docId=u=>{if(!u)return"";const m=String(u).match(/\/d\/([^\/?]+)/);return m?m[1]:String(u)};
+function dataUrlToBlob(u){
+ const p=u.split(","),mime=(p[0].match(/:(.*?);/)||[])[1]||"image/jpeg",bin=atob(p[1]),arr=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+ return new Blob([arr],{type:mime});
+}
 function b64Blob(b64,mime){const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:mime})}
-function setMem(id,bl,mime,n){if(memDoc[id])return memDoc[id];const e={bl,mime,n,u:URL.createObjectURL(bl)};memDoc[id]=e;if(/^image\//.test(mime)){const i=new Image();i.src=e.u}return e}
-
-async function obtenerDocRapido(fila,tipo,url){
- const id=docId(url);if(!id)return null;
- if(memDoc[id])return memDoc[id];
- const guardado=await idbGet(id);
- if(guardado&&guardado.bl)return setMem(id,guardado.bl,guardado.mime,guardado.n);
- if(enCurso[id])return enCurso[id];
- enCurso[id]=new Promise(res=>{
-  srv("obtenerDocumento",[fila,tipo],async d=>{
-   const bl=b64Blob(d.base64,d.mime);
-   await idbSet(id,{bl,mime:d.mime,n:d.nombre});
-   delete enCurso[id];res(setMem(id,bl,d.mime,d.nombre));
-  },err=>{delete enCurso[id];res({error:err.message})});
- });
- return enCurso[id];
+function setMem(key,bl,mime,n){
+ if(memDoc[key]&&memDoc[key].u)try{URL.revokeObjectURL(memDoc[key].u)}catch(e){}
+ const e={bl,mime,n,u:URL.createObjectURL(bl)};memDoc[key]=e;
+ if(/^image\//.test(mime)){const i=new Image();i.src=e.u}
+ return e;
 }
 
-function precargar(){
+async function obtenerDocRapido(fila,tipo,url,forzar){
+ if(!url)return null;
+ const key=actual.id+"_"+tipo;
+ if(!forzar&&memDoc[key])return memDoc[key];
+ if(!forzar){
+  const guardado=await idbGet(key);
+  if(guardado&&guardado.bl)return setMem(key,guardado.bl,guardado.mime,guardado.n);
+ }
+ if(enCurso[key])return enCurso[key];
+ enCurso[key]=new Promise(res=>{
+  const usarDrive=()=>{
+   srv("obtenerDocumento",[fila,tipo],async d=>{
+    const bl=b64Blob(d.base64,d.mime);
+    await idbSet(key,{bl,mime:d.mime,n:d.nombre});
+    delete enCurso[key];res(setMem(key,bl,d.mime,d.nombre));
+   },err=>{delete enCurso[key];res({error:err.message})});
+  };
+  if(String(url).startsWith("SHEET_IMG:")){
+   srv("obtenerDocumentoSheet",[fila,tipo],async d=>{
+    const bl=dataUrlToBlob(d.dataUrl);
+    await idbSet(key,{bl,mime:bl.type,n:tipo+".jpg"});
+    delete enCurso[key];res(setMem(key,bl,bl.type,tipo+".jpg"));
+   },err=>{if(/no permitida/i.test(err.message))usarDrive();else{delete enCurso[key];res({error:err.message})}});
+  }else usarDrive();
+ });
+ return enCurso[key];
+}
+
+function precargar(forzar){
  if(!actual)return;
  [["SOAT",actual.urlSoat],["TARJETA",actual.urlTarjeta],["REVTEC",actual.urlRevTec]].forEach(([t,u])=>{
-  if(docId(u))obtenerDocRapido(actual.fila,t,u);
+  if(u)obtenerDocRapido(actual.fila,t,u,forzar);
  });
 }
 
-/* VISOR PANTALLA COMPLETA + SWIPE + CARGA DIRECTA */
+/* VISOR PANTALLA COMPLETA + SWIPE + DRAG & DROP */
 function infoDoc(t){
  return{
   SOAT:{tit:"🛡️ SOAT",url:actual.urlSoat,vence:actual.soatVence,conFecha:true},
@@ -410,7 +433,7 @@ function infoDoc(t){
 }
 
 function toggleCambiarDoc(){
- const d=infoDoc(docAct);if(!docId(d.url))return;
+ const d=infoDoc(docAct);if(!d.url)return;
  modoSubir=!modoSubir;archSel=null;verDoc(docAct);
 }
 
@@ -422,82 +445,100 @@ function navDoc(paso){
 function renderDropzone(t,d,tienePrevio){
  const fIso=d.conFecha?aISO(d.vence):"";
  $("viChg").style.display=tienePrevio?"grid":"none";
- $("viB").innerHTML=`<div class="dropzone">
+ $("viB").innerHTML=`<div class="dropzone" id="dzWrap">
   <h4>${tienePrevio?"🔄 Actualizar "+d.tit:"📤 Cargar "+d.tit}</h4>
-  <p>${tienePrevio?"Selecciona la nueva imagen o PDF para reemplazar el anterior":"Sube una foto o PDF; quedará guardado en el dispositivo para abrir al instante"}</p>
+  <p>${tienePrevio?"Arrastra la nueva imagen aquí o tócala para reemplazar":"Arrastra una imagen aquí o toca el recuadro para elegirla"}</p>
   <label class="dzbox" id="dzPrev" for="dzFile">
-   <span style="font-size:36px">📷</span>
-   <span>Toca aquí para elegir o tomar foto</span>
-   <small style="color:#93c5fd;font-weight:600">JPG, PNG, WEBP o PDF (máx. 10 MB)</small>
+   <span style="font-size:38px">🖼️</span>
+   <span>Arrastra aquí o toca para elegir / tomar foto</span>
+   <small style="color:#93c5fd;font-weight:600">JPG, PNG o WEBP · Se guarda directo en Sheets y en este dispositivo</small>
   </label>
-  <input type="file" id="dzFile" accept=".pdf,.jpg,.jpeg,.png,.webp,image/*" style="display:none" onchange="selArchivoDirecto(this)">
+  <input type="file" id="dzFile" accept="image/jpeg,image/png,image/webp,image/*" style="display:none" onchange="selArchivoDirecto(this.files[0])">
   ${d.conFecha?`<div class="dzdate"><label>Fecha de vencimiento (se agenda en Calendar)</label><input type="date" id="dzFecha" value="${fIso}"></div>`:""}
   <div class="dzacts">
    ${tienePrevio?`<button class="btn soft" onclick="modoSubir=false;archSel=null;verDoc('${t}')">Cancelar</button>`:""}
    <button class="btn primary" id="dzBtn" onclick="guardarDirecto()">💾 Guardar documento</button>
   </div>
  </div>`;
+ const box=$("dzPrev"),wrap=$("dzWrap");
+ [box,wrap].forEach(el=>{
+  el.addEventListener("dragenter",e=>{e.preventDefault();e.stopPropagation();box.classList.add("drag")});
+  el.addEventListener("dragover",e=>{e.preventDefault();e.stopPropagation();box.classList.add("drag")});
+  el.addEventListener("dragleave",e=>{e.preventDefault();e.stopPropagation();box.classList.remove("drag")});
+  el.addEventListener("drop",e=>{
+   e.preventDefault();e.stopPropagation();box.classList.remove("drag");
+   const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+   if(f)selArchivoDirecto(f);
+  });
+ });
 }
 
-function selArchivoDirecto(inp){
- const f=inp.files&&inp.files[0];if(!f)return;archSel=f;
+function selArchivoDirecto(f){
+ if(!f)return;
+ if(!String(f.type||"").startsWith("image/"))return toast("Solo se admiten imágenes (JPG, PNG o WEBP).");
+ archSel=f;
  const box=$("dzPrev");if(!box)return;
- if(/^image\//.test(f.type)){
-  const u=URL.createObjectURL(f);
-  box.innerHTML=`<img src="${u}" alt=""><span>✓ ${esc(f.name)}</span>`;
- }else{
-  box.innerHTML=`<span style="font-size:38px">📄</span><span>✓ ${esc(f.name)}</span>`;
- }
+ const u=URL.createObjectURL(f);
+ box.innerHTML=`<img src="${u}" alt=""><span>✓ ${esc(f.name)}</span>`;
 }
 
-function comprimir(f){return new Promise(res=>{if(!/^image\/(jpeg|png|webp)/.test(f.type))return res(f);const im=new Image(),u=URL.createObjectURL(f);
- im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);
-  c.toBlob(b=>{URL.revokeObjectURL(u);res(b?new File([b],f.name.replace(/\.\w+$/,".jpg"),{type:"image/jpeg"}):f)},"image/jpeg",.80)};im.onerror=()=>res(f);im.src=u})}
+function comprimirImg(f){return new Promise((ok,err)=>{
+ const r=new FileReader();r.onerror=()=>err(new Error("No se pudo leer la imagen."));
+ r.onload=e=>{const img=new Image();img.onerror=()=>err(new Error("Imagen no válida."));
+  img.onload=()=>{const max=1100,sc=Math.min(1,max/Math.max(img.width,img.height)),cv=document.createElement("canvas");
+   cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+   let u=cv.toDataURL("image/jpeg",0.75);if(u.length>440000)u=cv.toDataURL("image/jpeg",0.55);ok(u)};
+  img.src=e.target.result};r.readAsDataURL(f)})}
 
 async function guardarDirecto(){
- if(!archSel)return toast("Primero toca el recuadro para elegir la imagen o PDF.");
- const d=infoDoc(docAct),fe=d.conFecha&&$("dzFecha")?$("dzFecha").value:"";
+ if(!archSel)return toast("Primero arrastra o elige una imagen.");
+ const d=infoDoc(docAct),fe=d.conFecha&&$("dzFecha")?$("dzFecha").value:"",nombre=archSel.name;
  const b=$("dzBtn");b.disabled=true;b.textContent="Preparando…";
- let f=await comprimir(archSel);
- if(f.size>10485760){b.disabled=false;b.textContent="💾 Guardar documento";return toast("El archivo supera 10 MB.")}
- b.textContent="Subiendo…";
- const r=new FileReader();
- r.onload=ev=>{
-  const b64=ev.target.result.split(",")[1];
-  srv("subirDocumentoDrive",[actual.fila,docAct,b64,f.type,f.name,fe],async resVehs=>{
+ try{
+  const dataUrl=await comprimirImg(archSel);
+  b.textContent="Guardando…";
+  const listo=async resVehs=>{
+   const bl=dataUrlToBlob(dataUrl),key=actual.id+"_"+docAct;
+   await idbSet(key,{bl,mime:bl.type,n:nombre});
+   setMem(key,bl,bl.type,nombre);
    modoSubir=false;archSel=null;
    render(resVehs);
-   const nuevoUrl=infoDoc(docAct).url,nuevoId=docId(nuevoUrl);
-   if(nuevoId){await idbSet(nuevoId,{bl:f,mime:f.type,n:f.name});setMem(nuevoId,f,f.type,f.name)}
-   toast(fe?"Guardado y agendado en Calendar.":"Documento guardado.");
+   toast(fe?"Guardado y agendado en Calendar.":"Imagen guardada.");
    verDoc(docAct);
-  },err=>{b.disabled=false;b.textContent="💾 Guardar documento";toast(err.message)});
- };
- r.readAsDataURL(f);
+  };
+  srv("guardarDocumentoSheet",[actual.fila,docAct,dataUrl,nombre,fe],listo,err=>{
+   if(/no permitida/i.test(err.message)){
+    srv("subirDocumentoDrive",[actual.fila,docAct,dataUrl.split(",")[1],"image/jpeg",nombre.replace(/\.\w+$/,".jpg"),fe],listo,e2=>{
+     b.disabled=false;b.textContent="💾 Guardar documento";toast(e2.message);
+    });
+   }else{b.disabled=false;b.textContent="💾 Guardar documento";toast(err.message)}
+  });
+ }catch(e){b.disabled=false;b.textContent="💾 Guardar documento";toast(e.message)}
 }
 
 async function verDoc(t,anim){
  if(docAct!==t){modoSubir=false;archSel=null}
  docAct=t;
  ORDEN_DOCS.forEach(k=>$("vp-"+k).classList.toggle("on",k===t));
- const d=infoDoc(t),b=$("viB"),id=docId(d.url);
+ const d=infoDoc(t),b=$("viB");
  $("viInfo").textContent=d.conFecha&&d.vence?"Vence: "+fLeg(d.vence):"Desliza ↔ para cambiar";
  abrir("visor");
- if(!id){renderDropzone(t,d,false);return}
+ if(!d.url){renderDropzone(t,d,false);return}
  if(modoSubir){renderDropzone(t,d,true);return}
  $("viChg").style.display="grid";
+ const key=actual.id+"_"+t;
  const pintar=e=>{
   if(docAct!==t||modoSubir)return;
   const cls=anim?` class="fullimg ${anim}"`:' class="fullimg"';
   if(/^image\//.test(e.mime))b.innerHTML=`<img${cls} src="${e.u}" alt="${esc(d.tit)}">`;
-  else if(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent))b.innerHTML=`<div class="dropzone"><div style="font-size:52px">📄</div><h4>${esc(e.n)}</h4><a class="btn success" style="text-decoration:none;width:100%" href="${e.u}" target="_blank" rel="noopener">📖 Abrir PDF a pantalla completa</a></div>`;
+  else if(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent))b.innerHTML=`<div class="dropzone"><div style="font-size:52px">📄</div><h4>${esc(e.n)}</h4><a class="btn success" style="text-decoration:none;width:100%" href="${e.u}" target="_blank" rel="noopener">📖 Abrir PDF</a></div>`;
   else b.innerHTML=`<iframe src="${e.u}" title="${esc(e.n)}"></iframe>`;
  };
- if(memDoc[id]){pintar(memDoc[id]);return}
- b.innerHTML='<div class="empty" style="color:#cbd5e1">Cargando documento…</div>';
- const res=await obtenerDocRapido(actual.fila,t,d.url);
+ if(memDoc[key]){pintar(memDoc[key]);return}
+ b.innerHTML='<div class="empty" style="color:#cbd5e1">Cargando imagen…</div>';
+ const res=await obtenerDocRapido(actual.fila,t,d.url,false);
  if(docAct!==t||modoSubir)return;
- if(!res||res.error)b.innerHTML=`<div class="dropzone"><p style="color:#fca5a5">${esc((res&&res.error)||"No se pudo cargar.")}</p><button class="btn warning" onclick="modoSubir=true;verDoc('${t}')">🔄 Subir de nuevo</button></div>`;
+ if(!res||res.error)b.innerHTML=`<div class="dropzone"><p style="color:#fca5a5">${esc((res&&res.error)||"No se pudo cargar.")}</p><button class="btn warning" onclick="modoSubir=true;verDoc('${t}')">🔄 Subir imagen</button></div>`;
  else pintar(res);
 }
 
